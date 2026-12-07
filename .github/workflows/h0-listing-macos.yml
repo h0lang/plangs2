@@ -1,0 +1,55 @@
+name: H0 language listing macOS verification
+on:
+  push:
+    branches: [codex/verify-h0-macos-20261207]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+      - run: npm install --global pnpm@10.34.5 --ignore-scripts --no-audit --no-fund
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm -F @plangs/site check
+      - run: pnpm test
+      - run: pnpm url-parity
+      - run: node scripts/data-fmt.mjs --check
+      - run: pnpm exec playwright install chromium
+      - name: Compare existing Darwin references
+        id: existing
+        continue-on-error: true
+        run: pnpm test:browser
+      - name: Record candidate Darwin images for review
+        run: pnpm test:visual --update
+      - name: Verify repeated candidate images
+        run: pnpm test:visual
+      - name: Capture result summary and source change
+        if: always()
+        env:
+          EXISTING_PIXEL_OUTCOME: ${{ steps.existing.outcome }}
+        run: |
+          mkdir -p listing-proof
+          node -e 'require("fs").writeFileSync("listing-proof/platform.json",JSON.stringify({platform:process.platform,arch:process.arch,node:process.version,existingPixelOutcome:process.env.EXISTING_PIXEL_OUTCOME,sourceCommit:process.env.GITHUB_SHA},null,2))'
+          git diff --stat > listing-proof/diff-stat.txt
+          cp apps/site/dist/h0.md listing-proof/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: h0-listing-macos-visual-proof
+          retention-days: 2
+          path: |
+            listing-proof
+            apps/site/test/__baselines__
+            apps/site/test/__screenshots__
