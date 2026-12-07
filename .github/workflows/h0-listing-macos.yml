@@ -23,7 +23,7 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: pnpm -F @plangs/site check
-      - run: pnpm test
+      - run: pnpm test --maxWorkers=1
       - run: pnpm url-parity
       - run: node scripts/data-fmt.mjs --check
       - run: pnpm exec playwright install chromium
