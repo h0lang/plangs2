@@ -29,12 +29,7 @@ jobs:
       - run: pnpm exec playwright install chromium
       - name: Compare existing Darwin references
         id: existing
-        continue-on-error: true
         run: pnpm test:browser
-      - name: Record candidate Darwin images for review
-        run: pnpm test:visual --update
-      - name: Verify repeated candidate images
-        run: pnpm test:visual
       - name: Capture result summary and source change
         if: always()
         env:
